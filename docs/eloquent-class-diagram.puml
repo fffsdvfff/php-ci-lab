@@ -1,0 +1,143 @@
+
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 30
+skinparam ranksep 40
+hide circle
+
+title EduTask - Eloquent ORM
+
+class User {
+    id: int
+    name: string
+    email: string
+    password: string
+    role: string
+    --
+    + student(): HasOne
+    + teacher(): HasOne
+}
+
+class StudentProfile {
+    id: int
+    user_id: int
+    group_id: int
+    student_number: string
+    enrollment_date: date
+    study_status: string
+    last_submission_at: datetime
+    --
+    + user(): BelongsTo
+    + group(): BelongsTo
+    + submissions(): HasMany
+}
+
+class TeacherProfile {
+    id: int
+    user_id: int
+    teacher_number: string
+    department: string
+    office: string
+    employment_date: date
+    active: boolean
+    --
+    + user(): BelongsTo
+    + courses(): HasMany
+    + grades(): HasMany
+}
+
+class Group {
+    id: int
+    name: string
+    study_year: int
+    specialty: string
+    admission_year: int
+    --
+    + students(): HasMany
+    + assignments(): HasMany
+    + courses(): BelongsToMany
+}
+
+class Course {
+    id: int
+    teacher_id: int
+    title: string
+    description: text
+    semester: int
+    --
+    + teacher(): BelongsTo
+    + assignments(): HasMany
+    + groups(): BelongsToMany
+}
+
+class AssignmentType {
+    id: int
+    name: string
+    description: text
+    active: boolean
+    sort_order: int
+    --
+    + assignments(): HasMany
+}
+
+class Assignment {
+    id: int
+    course_id: int
+    group_id: int
+    type_id: int
+    title: string
+    description: text
+    deadline: datetime
+    --
+    + course(): BelongsTo
+    + group(): BelongsTo
+    + type(): BelongsTo
+    + submissions(): HasMany
+}
+
+class Submission {
+    id: int
+    assignment_id: int
+    student_id: int
+    result: text
+    status: string
+    submitted_at: datetime
+    --
+    + assignment(): BelongsTo
+    + student(): BelongsTo
+    + grade(): HasOne
+}
+
+class Grade {
+    id: int
+    submission_id: int
+    teacher_id: int
+    score: int
+    comment: text
+    graded_at: datetime
+    --
+    + submission(): BelongsTo
+    + teacher(): BelongsTo
+}
+
+User "1" -- "0..1" StudentProfile
+User "1" -- "0..1" TeacherProfile
+
+Group "1" -- "0..*" StudentProfile
+TeacherProfile "1" -- "0..*" Course
+
+Group "0..*" -- "0..*" Course : course_group
+
+Course "1" -- "0..*" Assignment
+Group "1" -- "0..*" Assignment
+AssignmentType "1" -- "0..*" Assignment
+
+StudentProfile "1" -- "0..*" Submission
+Assignment "1" -- "0..*" Submission
+
+Submission "1" -- "0..1" Grade
+TeacherProfile "1" -- "0..*" Grade
+
+@enduml
