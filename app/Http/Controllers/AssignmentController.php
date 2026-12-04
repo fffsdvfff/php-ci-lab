@@ -4,40 +4,21 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Assignment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AssignmentController extends Controller
 {
-    private array $assignments = [
-        [
-            'id' => 1,
-            'title' => 'Лабораторна робота №1',
-            'courseId' => 1,
-            'groupId' => 42,
-            'typeId' => 1,
-        ],
-        [
-            'id' => 2,
-            'title' => 'Практична робота №2',
-            'courseId' => 2,
-            'groupId' => 42,
-            'typeId' => 2,
-        ],
-        [
-            'id' => 3,
-            'title' => 'Контрольна робота №1',
-            'courseId' => 3,
-            'groupId' => 43,
-            'typeId' => 3,
-        ],
-    ];
-
     public function index(Request $request): JsonResponse
     {
+        $assignments = Assignment::query()
+            ->with(['course', 'group', 'type'])
+            ->paginate(15);
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->assignments,
+            'data' => $assignments,
         ], 200);
     }
 
@@ -45,43 +26,64 @@ class AssignmentController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
-            'courseId' => ['required', 'integer', 'min:1'],
-            'groupId' => ['required', 'integer', 'min:1'],
-            'typeId' => ['required', 'integer', 'min:1'],
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'group_id' => ['required', 'integer', 'exists:groups,id'],
+            'type_id' => ['required', 'integer', 'exists:assignment_types,id'],
+            'description' => ['required', 'string'],
+            'deadline' => ['required', 'date'],
         ]);
 
-        $newAssignment = [
-            'id' => count($this->assignments) + 1,
-            'title' => $validated['title'],
-            'courseId' => (int) $validated['courseId'],
-            'groupId' => (int) $validated['groupId'],
-            'typeId' => (int) $validated['typeId'],
-        ];
+        $assignment = Assignment::create($validated);
 
-        $this->assignments[] = $newAssignment;
+        $assignment->load(['course', 'group', 'type']);
 
         return response()->json([
             'status' => 'created',
-            'data' => $newAssignment,
+            'data' => $assignment,
         ], 201);
     }
 
     public function show(string $id): JsonResponse
     {
-        $assignmentId = (int) $id;
-
-        foreach ($this->assignments as $assignment) {
-            if ($assignment['id'] === $assignmentId) {
-                return response()->json([
-                    'status' => 'success',
-                    'data' => $assignment,
-                ], 200);
-            }
-        }
+        $assignment = Assignment::with([
+            'course', 'group', 'type',
+        ])->findOrFail((int) $id);
 
         return response()->json([
-            'status' => 'error',
-            'message' => 'Навчальне завдання не знайдено.',
-        ], 404);
+            'status' => 'success',
+            'data' => $assignment,
+        ], 200);
+    }
+
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $assignment = Assignment::findOrFail((int) $id);
+
+        $validated = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
+            'course_id' => ['sometimes', 'required', 'integer', 'exists:courses,id'],
+            'group_id' => ['sometimes', 'required', 'integer', 'exists:groups,id'],
+            'type_id' => ['sometimes', 'required', 'integer', 'exists:assignment_types,id'],
+            'description' => ['sometimes', 'required', 'string'],
+            'deadline' => ['sometimes', 'required', 'date'],
+        ]);
+
+        $assignment->update($validated);
+        $assignment->load(['course', 'group', 'type']);
+
+        return response()->json([
+            'status' => 'updated',
+            'data' => $assignment,
+        ], 200);
+    }
+
+    public function destroy(string $id): JsonResponse
+    {
+        $assignment = Assignment::findOrFail((int) $id);
+        $assignment->delete();
+
+        return response()->json([
+            'status' => 'deleted',
+        ], 200);
     }
 }

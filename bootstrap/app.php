@@ -20,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'assignments',
             'assignments/*',
+            'courses',
+            'courses/*',
+            'submissions',
+            'submissions/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
