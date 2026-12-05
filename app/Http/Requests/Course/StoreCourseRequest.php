@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Course;
 
-use Illuminate\Foundation\Http\FormRequest;php artisan make:class Services/AssignmentService
-
+use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCourseRequest extends FormRequest
 {
