@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Group;
-use App\Models\TeacherProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +14,8 @@ class CourseController extends Controller
 {
     public function index(): View
     {
+        $this->authorize('viewAny', Course::class);
+
         $courses = Course::with(['teacher.user', 'groups'])
             ->orderBy('id', 'desc')
             ->paginate(15);
@@ -24,22 +25,26 @@ class CourseController extends Controller
 
     public function create(): View
     {
-        $teachers = TeacherProfile::with('user')->get();
+        $this->authorize('create', Course::class);
+
         $groups = Group::orderBy('name')->get();
 
-        return view('courses.create', compact('teachers', 'groups'));
+        return view('courses.create', compact('groups'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Course::class);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
             'description' => ['nullable', 'string'],
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
             'semester' => ['required', 'integer', 'min:1', 'max:8'],
             'groups' => ['required', 'array'],
             'groups.*' => ['integer', 'exists:groups,id'],
         ]);
+
+        $validated['teacher_id'] = $request->user()->teacher->id;
 
         $groups = $validated['groups'];
         unset($validated['groups']);
@@ -57,6 +62,8 @@ class CourseController extends Controller
             'teacher.user', 'groups', 'assignments',
         ])->findOrFail((int) $id);
 
+        $this->authorize('view', $course);
+
         return view('courses.show', compact('course'));
     }
 
@@ -65,11 +72,12 @@ class CourseController extends Controller
         $course = Course::with('groups')
             ->findOrFail((int) $id);
 
-        $teachers = TeacherProfile::with('user')->get();
+        $this->authorize('update', $course);
+
         $groups = Group::orderBy('name')->get();
 
         return view('courses.edit', compact(
-            'course', 'teachers', 'groups'
+            'course', 'groups'
         ));
     }
 
@@ -77,10 +85,11 @@ class CourseController extends Controller
     {
         $course = Course::findOrFail((int) $id);
 
+        $this->authorize('update', $course);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
             'description' => ['nullable', 'string'],
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
             'semester' => ['required', 'integer', 'min:1', 'max:8'],
             'groups' => ['required', 'array'],
             'groups.*' => ['integer', 'exists:groups,id'],
@@ -99,6 +108,8 @@ class CourseController extends Controller
     public function destroy(string $id): RedirectResponse
     {
         $course = Course::findOrFail((int) $id);
+
+        $this->authorize('delete', $course);
 
         if ($course->assignments()->exists()) {
             return redirect()->route('courses.index')

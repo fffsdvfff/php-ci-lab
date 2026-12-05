@@ -6,15 +6,24 @@
 @section('content')
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1>Список робіт студентів</h1>
 
-    <a href="{{ route('submissions.create') }}"
-       class="btn btn-primary">
-        Подати роботу
-    </a>
+    <h1>
+        {{ auth()->user()->role === 'teacher'
+            ? 'Список робіт студентів'
+            : 'Мої роботи' }}
+    </h1>
+
+    @can('create', App\Models\Submission::class)
+        <a href="{{ route('submissions.create') }}"
+           class="btn btn-primary">
+            Подати роботу
+        </a>
+    @endcan
+
 </div>
 
 <table class="table table-bordered table-striped">
+
     <thead class="table-dark">
         <tr>
             <th>ID</th>
@@ -28,46 +37,75 @@
     </thead>
 
     <tbody>
+
         @forelse ($submissions as $submission)
             <tr>
+
                 <td>{{ $submission->id }}</td>
 
-                <td>{{ $submission->student->user->name ?? 'Не вказано' }}</td>
+                <td>
+                    {{ $submission->student->user->name ?? 'Не вказано' }}
+                </td>
 
-                <td>{{ $submission->assignment->title ?? 'Не вказано' }}</td>
+                <td>
+                    {{ $submission->assignment->title ?? 'Не вказано' }}
+                </td>
 
                 <td>{{ $submission->submitted_at }}</td>
 
                 <td>
                     @if ($submission->status === 'graded')
-                        <span class="badge bg-success">Оцінено</span>
+
+                        <span class="badge bg-success">
+                            Оцінено
+                        </span>
+
                     @elseif ($submission->status === 'revision')
+
                         <span class="badge bg-warning text-dark">
                             На доопрацюванні
                         </span>
+
                     @elseif ($submission->status === 'submitted')
-                        <span class="badge bg-primary">Подано</span>
+
+                        <span class="badge bg-primary">
+                            Подано
+                        </span>
+
                     @else
+
                         {{ $submission->status }}
+
                     @endif
                 </td>
 
-                <td>{{ $submission->grade->score ?? 'Не оцінено' }}</td>
+                <td>
+                    {{ $submission->grade->score ?? 'Не оцінено' }}
+                </td>
 
                 <td>
+
                     <div class="d-flex flex-wrap gap-1">
 
-                        <a href="{{ route('submissions.show', $submission->id) }}"
-                           class="btn btn-sm btn-info">
-                            Перегляд
-                        </a>
+                        @can('view', $submission)
 
-                        @if (auth()->user()?->role === 'teacher')
+                            <a href="{{ route('submissions.show', $submission->id) }}"
+                               class="btn btn-sm btn-info">
+                                Перегляд
+                            </a>
+
+                        @endcan
+
+                        @can('update', $submission)
 
                             <a href="{{ route('submissions.edit', $submission->id) }}"
                                class="btn btn-sm btn-warning">
-                                Редагувати
+                                Доопрацювати
                             </a>
+
+                        @endcan
+
+                        @can('delete', $submission)
 
                             <form action="{{ route('submissions.destroy', $submission->id) }}"
                                   method="POST"
@@ -84,22 +122,30 @@
 
                             </form>
 
-                        @endif
+                        @endcan
 
                     </div>
+
                 </td>
+
             </tr>
+
         @empty
+
             <tr>
                 <td colspan="7" class="text-center">
-                    Робіт студентів не знайдено.
+                    Робіт не знайдено.
                 </td>
             </tr>
+
         @endforelse
+
     </tbody>
+
 </table>
 
 {{ $submissions->links('pagination::bootstrap-5') }}
 
 @endsection
+
 

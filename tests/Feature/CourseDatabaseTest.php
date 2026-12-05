@@ -41,13 +41,15 @@ class CourseDatabaseTest extends TestCase
             'role' => 'teacher',
         ]);
 
-        $teacher = TeacherProfile::factory()->create();
+        $teacher = TeacherProfile::factory()->create([
+            'user_id' => $user->id,
+        ]);
+
         $groups = Group::factory()->count(2)->create();
 
         $payload = [
             'title' => 'PHP and Laravel',
             'description' => 'Web development',
-            'teacher_id' => $teacher->id,
             'semester' => 7,
             'groups' => $groups->pluck('id')->toArray(),
         ];

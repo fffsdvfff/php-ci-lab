@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\AssignmentType;
 use App\Models\Course;
 use App\Models\Group;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,7 +45,14 @@ class AssignmentAccessTest extends TestCase
             'role' => 'teacher',
         ]);
 
-        $course = Course::factory()->create();
+        $teacherProfile = TeacherProfile::factory()->create([
+            'user_id' => $teacher->id,
+        ]);
+
+        $course = Course::factory()->create([
+            'teacher_id' => $teacherProfile->id,
+        ]);
+
         $group = Group::factory()->create();
         $type = AssignmentType::factory()->create();
 

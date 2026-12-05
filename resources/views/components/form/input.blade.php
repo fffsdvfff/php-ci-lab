@@ -10,7 +10,7 @@
         name="{{ $name }}"
         id="{{ $name }}"
         class="form-control @error($name) is-invalid @enderror"
-        value="{{ old($name, $value) }}"
+        value="{{ $type === 'password' ? '' : old($name, $value) }}"
         {{ $attributes }}
     >
 
