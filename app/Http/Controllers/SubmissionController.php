@@ -4,25 +4,37 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Assignment;
+use App\Models\StudentProfile;
 use App\Models\Submission;
-use Illuminate\Http\JsonResponse;
+use App\Models\TeacherProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class SubmissionController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(): View
     {
         $submissions = Submission::with([
             'assignment', 'student.user', 'grade',
-        ])->paginate(15);
+        ])->orderBy('id', 'desc')->paginate(15);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $submissions,
-        ], 200);
+        return view('submissions.index', compact('submissions'));
     }
 
-    public function store(Request $request): JsonResponse
+    public function create(): View
+    {
+        $assignments = Assignment::orderBy('title')->get();
+        $students = StudentProfile::with('user')->get();
+
+        return view('submissions.create', compact(
+            'assignments', 'students'
+        ));
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'assignment_id' => ['required', 'integer', 'exists:assignments,id'],
@@ -33,29 +45,35 @@ class SubmissionController extends Controller
         $validated['status'] = 'submitted';
         $validated['submitted_at'] = now();
 
-        $submission = Submission::create($validated);
+        Submission::create($validated);
 
-        $submission->load(['assignment', 'student.user']);
-
-        return response()->json([
-            'status' => 'created',
-            'data' => $submission,
-        ], 201);
+        return redirect()->route('submissions.index')
+            ->with('success', 'Роботу успішно подано!');
     }
 
-    public function show(string $id): JsonResponse
+    public function show(string $id): View
     {
         $submission = Submission::with([
             'assignment', 'student.user', 'grade',
         ])->findOrFail((int) $id);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $submission,
-        ], 200);
+        $teachers = TeacherProfile::with('user')->get();
+
+        return view('submissions.show', compact(
+            'submission', 'teachers'
+        ));
     }
 
-    public function resubmit(Request $request, string $id): JsonResponse
+    public function edit(string $id): View
+    {
+        $submission = Submission::with([
+            'assignment', 'student.user',
+        ])->findOrFail((int) $id);
+
+        return view('submissions.edit', compact('submission'));
+    }
+
+    public function resubmit(Request $request, string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
 
@@ -69,34 +87,34 @@ class SubmissionController extends Controller
             'submitted_at' => now(),
         ]);
 
-        return response()->json([
-            'status' => 'updated',
-            'data' => $submission,
-        ], 200);
+        return redirect()->route('submissions.index')
+            ->with('success', 'Роботу успішно оновлено!');
     }
 
-    public function grade(Request $request, string $id): JsonResponse
+    public function grade(Request $request, string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
 
         $validated = $request->validate([
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
             'score' => ['required', 'integer', 'min:0', 'max:100'],
             'comment' => ['nullable', 'string'],
         ]);
 
+        $teacher = $request->user()->teacher;
+
+        abort_unless($teacher, 403);
+
+        $validated['teacher_id'] = $teacher->id;
         $validated['graded_at'] = now();
 
         $submission->grade()->updateOrCreate([], $validated);
         $submission->update(['status' => 'graded']);
 
-        return response()->json([
-            'status' => 'graded',
-            'data' => $submission->load('grade'),
-        ], 200);
+        return redirect()->route('submissions.show', $submission->id)
+            ->with('success', 'Оцінку успішно збережено!');
     }
 
-    public function returnForRevision(string $id): JsonResponse
+    public function returnForRevision(string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
 
@@ -104,9 +122,20 @@ class SubmissionController extends Controller
             'status' => 'revision',
         ]);
 
-        return response()->json([
-            'status' => 'revision',
-            'data' => $submission,
-        ], 200);
+        return redirect()->route('submissions.show', $submission->id)
+            ->with('success', 'Роботу повернено на доопрацювання!');
+    }
+
+    public function destroy(string $id): RedirectResponse
+    {
+        $submission = Submission::findOrFail((int) $id);
+
+        DB::transaction(function () use ($submission) {
+            $submission->grade()->delete();
+            $submission->delete();
+        });
+
+        return redirect()->route('submissions.index')
+            ->with('success', 'Роботу успішно видалено!');
     }
 }

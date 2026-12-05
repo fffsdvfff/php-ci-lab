@@ -5,23 +5,32 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Course;
-use Illuminate\Http\JsonResponse;
+use App\Models\Group;
+use App\Models\TeacherProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CourseController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(): View
     {
         $courses = Course::with(['teacher.user', 'groups'])
+            ->orderBy('id', 'desc')
             ->paginate(15);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $courses,
-        ], 200);
+        return view('courses.index', compact('courses'));
     }
 
-    public function store(Request $request): JsonResponse
+    public function create(): View
+    {
+        $teachers = TeacherProfile::with('user')->get();
+        $groups = Group::orderBy('name')->get();
+
+        return view('courses.create', compact('teachers', 'groups'));
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
@@ -38,60 +47,69 @@ class CourseController extends Controller
         $course = Course::create($validated);
         $course->groups()->sync($groups);
 
-        $course->load(['teacher.user', 'groups']);
-
-        return response()->json([
-            'status' => 'created',
-            'data' => $course,
-        ], 201);
+        return redirect()->route('courses.index')
+            ->with('success', 'Курс успішно створено!');
     }
 
-    public function show(string $id): JsonResponse
+    public function show(string $id): View
     {
         $course = Course::with([
             'teacher.user', 'groups', 'assignments',
         ])->findOrFail((int) $id);
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $course,
-        ], 200);
+        return view('courses.show', compact('course'));
     }
 
-    public function update(Request $request, string $id): JsonResponse
+    public function edit(string $id): View
+    {
+        $course = Course::with('groups')
+            ->findOrFail((int) $id);
+
+        $teachers = TeacherProfile::with('user')->get();
+        $groups = Group::orderBy('name')->get();
+
+        return view('courses.edit', compact(
+            'course', 'teachers', 'groups'
+        ));
+    }
+
+    public function update(Request $request, string $id): RedirectResponse
     {
         $course = Course::findOrFail((int) $id);
 
         $validated = $request->validate([
-            'title' => ['sometimes', 'required', 'string', 'min:2', 'max:255'],
+            'title' => ['required', 'string', 'min:2', 'max:255'],
             'description' => ['nullable', 'string'],
-            'teacher_id' => ['sometimes', 'required', 'integer', 'exists:teachers,id'],
-            'semester' => ['sometimes', 'required', 'integer', 'min:1', 'max:8'],
-            'groups' => ['sometimes', 'array'],
+            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
+            'semester' => ['required', 'integer', 'min:1', 'max:8'],
+            'groups' => ['required', 'array'],
             'groups.*' => ['integer', 'exists:groups,id'],
         ]);
 
-        if (isset($validated['groups'])) {
-            $course->groups()->sync($validated['groups']);
-            unset($validated['groups']);
-        }
+        $groups = $validated['groups'];
+        unset($validated['groups']);
 
         $course->update($validated);
-        $course->load(['teacher.user', 'groups']);
+        $course->groups()->sync($groups);
 
-        return response()->json([
-            'status' => 'updated',
-            'data' => $course,
-        ], 200);
+        return redirect()->route('courses.index')
+            ->with('success', 'Курс успішно оновлено!');
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id): RedirectResponse
     {
         $course = Course::findOrFail((int) $id);
+
+        if ($course->assignments()->exists()) {
+            return redirect()->route('courses.index')
+                ->withErrors([
+                    'delete' => 'Неможливо видалити курс, який містить завдання.',
+                ]);
+        }
+
         $course->delete();
 
-        return response()->json([
-            'status' => 'deleted',
-        ], 200);
+        return redirect()->route('courses.index')
+            ->with('success', 'Курс успішно видалено!');
     }
 }

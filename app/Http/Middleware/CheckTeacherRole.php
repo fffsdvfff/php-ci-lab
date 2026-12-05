@@ -12,11 +12,12 @@ class CheckTeacherRole
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->header('X-User-Role') !== 'teacher') {
-            return response()->json([
-                'status' => 'access_denied',
-                'message' => 'Створювати навчальні завдання дозволено лише викладачам.',
-            ], 403);
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        if ($request->user()->role !== 'teacher') {
+            abort(403, 'Ця дія дозволена лише викладачам.');
         }
 
         $response = $next($request);

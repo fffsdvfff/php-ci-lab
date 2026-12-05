@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Course;
 use App\Models\Group;
 use App\Models\TeacherProfile;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,15 +27,20 @@ class CourseDatabaseTest extends TestCase
 
         $course->groups()->attach($group->id);
 
-        $response = $this->getJson('/courses');
+        $response = $this->get('/courses');
 
         $response->assertStatus(200)
-            ->assertJsonFragment(['title' => 'Web Programming'])
-            ->assertJsonFragment(['name' => 'KN-42']);
+            ->assertViewIs('courses.index')
+            ->assertSee('Web Programming')
+            ->assertSee('KN-42');
     }
 
     public function test_can_create_course_with_groups_in_database(): void
     {
+        $user = User::factory()->create([
+            'role' => 'teacher',
+        ]);
+
         $teacher = TeacherProfile::factory()->create();
         $groups = Group::factory()->count(2)->create();
 
@@ -46,22 +52,27 @@ class CourseDatabaseTest extends TestCase
             'groups' => $groups->pluck('id')->toArray(),
         ];
 
-        $response = $this->withHeaders([
-            'X-User-Role' => 'teacher',
-        ])->postJson('/courses', $payload);
+        $response = $this->actingAs($user)
+            ->post('/courses', $payload);
 
-        $response->assertStatus(201);
+        $response->assertRedirect(route('courses.index'));
+
+        $response->assertSessionHas(
+            'success',
+            'Курс успішно створено!'
+        );
 
         $this->assertDatabaseHas('courses', [
             'title' => 'PHP and Laravel',
             'teacher_id' => $teacher->id,
         ]);
 
-        $courseId = $response->json('data.id');
+        $course = Course::where('title', 'PHP and Laravel')
+            ->firstOrFail();
 
         foreach ($groups as $group) {
             $this->assertDatabaseHas('course_group', [
-                'course_id' => $courseId,
+                'course_id' => $course->id,
                 'group_id' => $group->id,
             ]);
         }
