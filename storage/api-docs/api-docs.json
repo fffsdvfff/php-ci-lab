@@ -18,7 +18,7 @@
                     "Assignments"
                 ],
                 "summary": "Отримати список навчальних завдань",
-                "operationId": "1f9ff566198e3e2ae09517bbd1c2eb19",
+                "operationId": "1a2f5bd2099d21b0e2744b0c199308cc",
                 "responses": {
                     "200": {
                         "description": "Успішне отримання списку"
@@ -30,7 +30,7 @@
                     "Assignments"
                 ],
                 "summary": "Створити навчальне завдання",
-                "operationId": "b28dbeaa9c3221869cba10535c4ee45c",
+                "operationId": "245e1db0a021465cb695f220f45b8d27",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -68,7 +68,7 @@
                     "Assignments"
                 ],
                 "summary": "Переглянути навчальне завдання",
-                "operationId": "442ecad8f6ef59f8b3f8e1c07c3d4e7b",
+                "operationId": "adb08660edcfdca65e7138e24f67df2c",
                 "parameters": [
                     {
                         "name": "id",
@@ -93,7 +93,7 @@
                     "Assignments"
                 ],
                 "summary": "Оновити навчальне завдання",
-                "operationId": "a7c0c822ae53091838ca5bc34ef442c6",
+                "operationId": "714d3b3e8d7d983fbc259a0f0882f3f4",
                 "parameters": [
                     {
                         "name": "id",
@@ -142,7 +142,7 @@
                     "Assignments"
                 ],
                 "summary": "Видалити навчальне завдання",
-                "operationId": "04fdcf76d7b353bdfa29a5d9961190b7",
+                "operationId": "437452d222087a1cb316ecbdf5dca9be",
                 "parameters": [
                     {
                         "name": "id",
@@ -183,7 +183,7 @@
                     "Auth"
                 ],
                 "summary": "Реєстрація нового студента",
-                "operationId": "5d4fa5d5607ed675ba93907e1fc94534",
+                "operationId": "e6d1fcf1feab4f92eacb72353c6dfbcd",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -242,7 +242,7 @@
                     "Auth"
                 ],
                 "summary": "Автентифікація та отримання Bearer-токена",
-                "operationId": "67d6d0fdd54fba132e1b6f55ca254183",
+                "operationId": "72bf786ad8ff53c7391309c836350a8d",
                 "requestBody": {
                     "content": {
                         "application/json": {
@@ -285,7 +285,7 @@
                     "Auth"
                 ],
                 "summary": "Вихід із системи та видалення токена",
-                "operationId": "28d48c13fca984400ac8de99f54ee13a",
+                "operationId": "5660f1ae61b95f0283dfc205d5ffdad5",
                 "responses": {
                     "200": {
                         "description": "Вихід виконано успішно"
