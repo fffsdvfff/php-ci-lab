@@ -8,12 +8,12 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Список завдань</h1>
 
-    @if (auth()->user()?->role === 'teacher')
+    @can('create', App\Models\Assignment::class)
         <a href="{{ route('assignments.create') }}"
            class="btn btn-primary">
             Додати завдання
         </a>
-    @endif
+    @endcan
 </div>
 
 @if ($errors->has('delete'))
@@ -55,12 +55,16 @@
                             Перегляд
                         </a>
 
-                        @if (auth()->user()?->role === 'teacher')
+                        @can('update', $assignment)
 
                             <a href="{{ route('assignments.edit', $assignment->id) }}"
                                class="btn btn-sm btn-warning">
                                 Редагувати
                             </a>
+
+                        @endcan
+
+                        @can('delete', $assignment)
 
                             <form action="{{ route('assignments.destroy', $assignment->id) }}"
                                   method="POST"
@@ -77,7 +81,7 @@
 
                             </form>
 
-                        @endif
+                        @endcan
 
                     </div>
                 </td>
@@ -98,4 +102,5 @@
 {{ $assignments->links('pagination::bootstrap-5') }}
 
 @endsection
+
 

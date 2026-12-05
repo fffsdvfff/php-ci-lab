@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Вхід у систему')
@@ -8,7 +7,7 @@
 <div class="card shadow-sm mx-auto" style="max-width: 500px;">
 
     <div class="card-header">
-        <h2>Вхід у систему EduTask</h2>
+        <h3>Вхід у систему EduTask</h3>
     </div>
 
     <div class="card-body">
@@ -21,34 +20,37 @@
                 label="Електронна пошта"
                 type="email"
                 required
+                autofocus
             />
 
-            <div class="mb-3">
-                <label for="password" class="form-label">
-                    Пароль
+            <x-form.input
+                name="password"
+                label="Пароль"
+                type="password"
+                required
+            />
+
+            <div class="mb-3 form-check">
+                <input type="checkbox"
+                       class="form-check-input"
+                       id="remember"
+                       name="remember">
+
+                <label class="form-check-label" for="remember">
+                    Запам'ятати мене
                 </label>
-
-                <input type="password"
-                       name="password"
-                       id="password"
-                       class="form-control @error('password') is-invalid @enderror"
-                       required>
-
-                @error('password')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
             </div>
 
-            <button type="submit" class="btn btn-primary">
+            <button type="submit" class="btn btn-primary w-100">
                 Увійти
             </button>
 
-            <a href="{{ route('home') }}"
-               class="btn btn-secondary">
-                Скасувати
-            </a>
+            <div class="text-center mt-3">
+                Ще немає облікового запису?
+                <a href="{{ route('register') }}">
+                    Зареєструватися
+                </a>
+            </div>
 
         </form>
 
@@ -56,3 +58,4 @@
 </div>
 
 @endsection
+

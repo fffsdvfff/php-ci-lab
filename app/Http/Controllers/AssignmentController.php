@@ -17,8 +17,10 @@ class AssignmentController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Assignment::class);
+
         $assignments = Assignment::query()
-            ->with(['course', 'group', 'type'])
+            ->with(['course.teacher', 'group', 'type'])
             ->orderBy('id', 'desc')
             ->paginate(15);
 
@@ -27,7 +29,11 @@ class AssignmentController extends Controller
 
     public function create(): View
     {
-        $courses = Course::orderBy('title')->get();
+        $this->authorize('create', Assignment::class);
+
+        $courses = Course::where('teacher_id', auth()->user()->teacher->id)
+            ->orderBy('title')->get();
+
         $groups = Group::orderBy('name')->get();
         $types = AssignmentType::orderBy('name')->get();
 
@@ -38,6 +44,8 @@ class AssignmentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Assignment::class);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
             'course_id' => ['required', 'integer', 'exists:courses,id'],
@@ -46,6 +54,13 @@ class AssignmentController extends Controller
             'description' => ['required', 'string'],
             'deadline' => ['required', 'date'],
         ]);
+
+        $course = Course::findOrFail($validated['course_id']);
+
+        abort_unless(
+            $course->teacher_id === $request->user()->teacher->id,
+            403
+        );
 
         Assignment::create($validated);
 
@@ -56,8 +71,10 @@ class AssignmentController extends Controller
     public function show(string $id): View
     {
         $assignment = Assignment::with([
-            'course', 'group', 'type',
+            'course.teacher', 'group', 'type',
         ])->findOrFail((int) $id);
+
+        $this->authorize('view', $assignment);
 
         return view('assignments.show', compact('assignment'));
     }
@@ -66,7 +83,11 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail((int) $id);
 
-        $courses = Course::orderBy('title')->get();
+        $this->authorize('update', $assignment);
+
+        $courses = Course::where('teacher_id', auth()->user()->teacher->id)
+            ->orderBy('title')->get();
+
         $groups = Group::orderBy('name')->get();
         $types = AssignmentType::orderBy('name')->get();
 
@@ -79,6 +100,8 @@ class AssignmentController extends Controller
     {
         $assignment = Assignment::findOrFail((int) $id);
 
+        $this->authorize('update', $assignment);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'min:2', 'max:255'],
             'course_id' => ['required', 'integer', 'exists:courses,id'],
@@ -87,6 +110,13 @@ class AssignmentController extends Controller
             'description' => ['required', 'string'],
             'deadline' => ['required', 'date'],
         ]);
+
+        $course = Course::findOrFail($validated['course_id']);
+
+        abort_unless(
+            $course->teacher_id === $request->user()->teacher->id,
+            403
+        );
 
         $assignment->update($validated);
 
@@ -97,6 +127,8 @@ class AssignmentController extends Controller
     public function destroy(string $id): RedirectResponse
     {
         $assignment = Assignment::findOrFail((int) $id);
+
+        $this->authorize('delete', $assignment);
 
         if (Submission::where('assignment_id', $assignment->id)->exists()) {
             return redirect()->route('assignments.index')

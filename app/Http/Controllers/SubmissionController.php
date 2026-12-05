@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Assignment;
-use App\Models\StudentProfile;
 use App\Models\Submission;
-use App\Models\TeacherProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,31 +15,60 @@ class SubmissionController extends Controller
 {
     public function index(): View
     {
-        $submissions = Submission::with([
-            'assignment', 'student.user', 'grade',
-        ])->orderBy('id', 'desc')->paginate(15);
+        $this->authorize('viewAny', Submission::class);
+
+        $user = auth()->user();
+
+        $query = Submission::with([
+            'assignment.course.teacher',
+            'student.user',
+            'grade',
+        ]);
+
+        if ($user->role === 'student') {
+            $query->where('student_id', $user->student->id);
+        } elseif ($user->role === 'teacher') {
+            $query->whereHas('assignment.course', function ($query) use ($user) {
+                $query->where('teacher_id', $user->teacher->id);
+            });
+        }
+
+        $submissions = $query->orderBy('id', 'desc')->paginate(15);
 
         return view('submissions.index', compact('submissions'));
     }
 
     public function create(): View
     {
-        $assignments = Assignment::orderBy('title')->get();
-        $students = StudentProfile::with('user')->get();
+        $this->authorize('create', Submission::class);
 
-        return view('submissions.create', compact(
-            'assignments', 'students'
-        ));
+        $student = auth()->user()->student;
+
+        $assignments = Assignment::where('group_id', $student->group_id)
+            ->orderBy('title')
+            ->get();
+
+        return view('submissions.create', compact('assignments'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Submission::class);
+
         $validated = $request->validate([
             'assignment_id' => ['required', 'integer', 'exists:assignments,id'],
-            'student_id' => ['required', 'integer', 'exists:students,id'],
             'result' => ['required', 'string'],
         ]);
 
+        $student = $request->user()->student;
+        $assignment = Assignment::findOrFail($validated['assignment_id']);
+
+        abort_unless(
+            $assignment->group_id === $student->group_id,
+            403
+        );
+
+        $validated['student_id'] = $student->id;
         $validated['status'] = 'submitted';
         $validated['submitted_at'] = now();
 
@@ -54,21 +81,24 @@ class SubmissionController extends Controller
     public function show(string $id): View
     {
         $submission = Submission::with([
-            'assignment', 'student.user', 'grade',
+            'assignment.course.teacher',
+            'student.user',
+            'grade',
         ])->findOrFail((int) $id);
 
-        $teachers = TeacherProfile::with('user')->get();
+        $this->authorize('view', $submission);
 
-        return view('submissions.show', compact(
-            'submission', 'teachers'
-        ));
+        return view('submissions.show', compact('submission'));
     }
 
     public function edit(string $id): View
     {
         $submission = Submission::with([
-            'assignment', 'student.user',
+            'assignment',
+            'student.user',
         ])->findOrFail((int) $id);
+
+        $this->authorize('update', $submission);
 
         return view('submissions.edit', compact('submission'));
     }
@@ -76,6 +106,8 @@ class SubmissionController extends Controller
     public function resubmit(Request $request, string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
+
+        $this->authorize('update', $submission);
 
         $validated = $request->validate([
             'result' => ['required', 'string'],
@@ -95,6 +127,8 @@ class SubmissionController extends Controller
     {
         $submission = Submission::findOrFail((int) $id);
 
+        $this->authorize('grade', $submission);
+
         $validated = $request->validate([
             'score' => ['required', 'integer', 'min:0', 'max:100'],
             'comment' => ['nullable', 'string'],
@@ -107,8 +141,10 @@ class SubmissionController extends Controller
         $validated['teacher_id'] = $teacher->id;
         $validated['graded_at'] = now();
 
-        $submission->grade()->updateOrCreate([], $validated);
-        $submission->update(['status' => 'graded']);
+        DB::transaction(function () use ($submission, $validated) {
+            $submission->grade()->updateOrCreate([], $validated);
+            $submission->update(['status' => 'graded']);
+        });
 
         return redirect()->route('submissions.show', $submission->id)
             ->with('success', 'Оцінку успішно збережено!');
@@ -117,6 +153,8 @@ class SubmissionController extends Controller
     public function returnForRevision(string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
+
+        $this->authorize('returnForRevision', $submission);
 
         $submission->update([
             'status' => 'revision',
@@ -129,6 +167,8 @@ class SubmissionController extends Controller
     public function destroy(string $id): RedirectResponse
     {
         $submission = Submission::findOrFail((int) $id);
+
+        $this->authorize('delete', $submission);
 
         DB::transaction(function () use ($submission) {
             $submission->grade()->delete();

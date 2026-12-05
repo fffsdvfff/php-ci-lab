@@ -33,12 +33,15 @@
 
             @if ($submission->status === 'graded')
                 <span class="badge bg-success">Оцінено</span>
+
             @elseif ($submission->status === 'revision')
                 <span class="badge bg-warning text-dark">
                     На доопрацюванні
                 </span>
+
             @elseif ($submission->status === 'submitted')
                 <span class="badge bg-primary">Подано</span>
+
             @else
                 {{ $submission->status }}
             @endif
@@ -69,7 +72,7 @@
             {{ $submission->grade->graded_at ?? 'Не вказано' }}
         </p>
 
-        @if (auth()->user()?->role === 'teacher')
+        @can('grade', $submission)
 
             <hr>
 
@@ -113,6 +116,10 @@
 
             </form>
 
+        @endcan
+
+        @can('returnForRevision', $submission)
+
             <form action="{{ route('submissions.revision', $submission->id) }}"
                   method="POST"
                   class="mt-3">
@@ -126,9 +133,18 @@
 
             </form>
 
-        @endif
+        @endcan
 
         <hr>
+
+        @can('update', $submission)
+
+            <a href="{{ route('submissions.edit', $submission->id) }}"
+               class="btn btn-warning">
+                Доопрацювати роботу
+            </a>
+
+        @endcan
 
         <a href="{{ route('submissions.index') }}"
            class="btn btn-secondary">
@@ -139,5 +155,6 @@
 </div>
 
 @endsection
+
 
 

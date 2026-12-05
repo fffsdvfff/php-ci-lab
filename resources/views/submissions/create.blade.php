@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Подати роботу')
@@ -23,27 +24,16 @@
 
             @csrf
 
+            <!-- Студент визначається автоматично -->
             <div class="mb-3">
-                <label for="student_id" class="form-label">
+                <label class="form-label">
                     Студент
                 </label>
 
-                <select name="student_id" id="student_id"
-                        class="form-select @error('student_id') is-invalid @enderror">
-
-                    <option value="">-- Оберіть студента --</option>
-
-                    @foreach ($students as $student)
-                        <option value="{{ $student->id }}"
-                            {{ old('student_id') == $student->id ? 'selected' : '' }}>
-                            {{ $student->user->name }}
-                        </option>
-                    @endforeach
-                </select>
-
-                @error('student_id')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
+                <input type="text"
+                       class="form-control"
+                       value="{{ auth()->user()->name }}"
+                       readonly>
             </div>
 
             <div class="mb-3">
@@ -51,21 +41,25 @@
                     Завдання
                 </label>
 
-                <select name="assignment_id" id="assignment_id"
+                <select name="assignment_id"
+                        id="assignment_id"
                         class="form-select @error('assignment_id') is-invalid @enderror">
 
                     <option value="">-- Оберіть завдання --</option>
 
                     @foreach ($assignments as $assignment)
                         <option value="{{ $assignment->id }}"
-                            {{ old('assignment_id') == $assignment->id ? 'selected' : '' }}>
+                            @selected(old('assignment_id') == $assignment->id)>
                             {{ $assignment->title }}
                         </option>
                     @endforeach
+
                 </select>
 
                 @error('assignment_id')
-                    <div class="invalid-feedback">{{ $message }}</div>
+                    <div class="invalid-feedback">
+                        {{ $message }}
+                    </div>
                 @enderror
             </div>
 
@@ -74,12 +68,15 @@
                     Результат виконання
                 </label>
 
-                <textarea name="result" id="result"
+                <textarea name="result"
+                          id="result"
                           class="form-control @error('result') is-invalid @enderror"
                           rows="4">{{ old('result') }}</textarea>
 
                 @error('result')
-                    <div class="invalid-feedback">{{ $message }}</div>
+                    <div class="invalid-feedback">
+                        {{ $message }}
+                    </div>
                 @enderror
             </div>
 
@@ -98,3 +95,4 @@
 </div>
 
 @endsection
+

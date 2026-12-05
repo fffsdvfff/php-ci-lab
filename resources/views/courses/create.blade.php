@@ -53,34 +53,15 @@
                 max="8"
                 required
             />
+            <!-- Викладач визначається автоматично -->
+             <div class="mb-3">
+                <label class="form-label">Викладач</label>
 
-            <!-- Зв'язок 1:M -->
-            <div class="mb-3">
-                <label for="teacher_id" class="form-label">
-                    Викладач
-                </label>
-
-                <select name="teacher_id"
-                        id="teacher_id"
-                        class="form-select @error('teacher_id') is-invalid @enderror">
-
-                    <option value="">-- Оберіть викладача --</option>
-
-                    @foreach ($teachers as $teacher)
-                        <option value="{{ $teacher->id }}"
-                            {{ old('teacher_id') == $teacher->id ? 'selected' : '' }}>
-                            {{ $teacher->user->name }}
-                        </option>
-                    @endforeach
-
-                </select>
-
-                @error('teacher_id')
-                    <div class="invalid-feedback">
-                        {{ $message }}
-                    </div>
-                @enderror
-            </div>
+                <input type="text"
+                  class="form-control"
+                  value="{{ auth()->user()->name }}"
+                  readonly>
+                </div>
 
             <!-- Зв'язок M:M -->
             <div class="mb-3">

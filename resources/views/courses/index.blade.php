@@ -8,12 +8,12 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Список курсів</h1>
 
-    @if (auth()->user()?->role === 'teacher')
+    @can('create', App\Models\Course::class)
         <a href="{{ route('courses.create') }}"
            class="btn btn-primary">
             Додати курс
         </a>
-    @endif
+    @endcan
 </div>
 
 @if ($errors->has('delete'))
@@ -67,12 +67,16 @@
                             Перегляд
                         </a>
 
-                        @if (auth()->user()?->role === 'teacher')
+                        @can('update', $course)
 
                             <a href="{{ route('courses.edit', $course->id) }}"
                                class="btn btn-sm btn-warning">
                                 Редагувати
                             </a>
+
+                        @endcan
+
+                        @can('delete', $course)
 
                             <form action="{{ route('courses.destroy', $course->id) }}"
                                   method="POST"
@@ -89,7 +93,7 @@
 
                             </form>
 
-                        @endif
+                        @endcan
 
                     </div>
                 </td>
@@ -110,3 +114,4 @@
 {{ $courses->links('pagination::bootstrap-5') }}
 
 @endsection
+

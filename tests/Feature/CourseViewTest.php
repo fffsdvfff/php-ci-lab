@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,8 +20,13 @@ class CourseViewTest extends TestCase
             'role' => 'teacher',
         ]);
 
+        $teacherProfile = TeacherProfile::factory()->create([
+            'user_id' => $teacher->id,
+        ]);
+
         Course::factory()->create([
             'title' => 'Machine Learning',
+            'teacher_id' => $teacherProfile->id,
         ]);
 
         $response = $this->actingAs($teacher)
@@ -38,6 +44,10 @@ class CourseViewTest extends TestCase
             'role' => 'teacher',
         ]);
 
+        TeacherProfile::factory()->create([
+            'user_id' => $teacher->id,
+        ]);
+
         $response = $this->actingAs($teacher)
             ->get('/courses/create');
 
@@ -52,19 +62,21 @@ class CourseViewTest extends TestCase
             'role' => 'teacher',
         ]);
 
+        TeacherProfile::factory()->create([
+            'user_id' => $teacher->id,
+        ]);
+
         $response = $this->actingAs($teacher)
             ->from('/courses/create')
             ->post('/courses', [
                 'title' => '',
                 'semester' => 10,
-                'teacher_id' => '',
             ]);
 
         $response->assertRedirect('/courses/create')
             ->assertSessionHasErrors([
                 'title',
                 'semester',
-                'teacher_id',
                 'groups',
             ]);
     }
