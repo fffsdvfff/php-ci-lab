@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Assignment\StoreAssignmentRequest;
+use App\Http\Requests\Assignment\UpdateAssignmentRequest;
 use App\Http\Resources\AssignmentResource;
 use App\Models\Assignment;
 use App\Models\Course;
+use App\Services\AssignmentService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use OpenApi\Attributes as OA;
 
@@ -31,6 +33,10 @@ use OpenApi\Attributes as OA;
 )]
 class AssignmentApiController extends Controller
 {
+    public function __construct(
+        private readonly AssignmentService $assignmentService
+    ) {}
+
     #[OA\Get(
         path: '/assignments',
         summary: 'Отримати список навчальних завдань',
@@ -43,9 +49,7 @@ class AssignmentApiController extends Controller
     {
         $this->authorize('viewAny', Assignment::class);
 
-        $assignments = Assignment::with([
-            'course', 'group', 'type',
-        ])->orderByDesc('id')->paginate(10);
+        $assignments = $this->assignmentService->getPaginatedList(10);
 
         return AssignmentResource::collection($assignments);
     }
@@ -92,28 +96,21 @@ class AssignmentApiController extends Controller
             new OA\Response(response: 422, description: 'Помилка валідації'),
         ]
     )]
-    public function store(Request $request): JsonResponse
+    public function store(StoreAssignmentRequest $request): JsonResponse
     {
         $this->authorize('create', Assignment::class);
 
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'min:2', 'max:255'],
-            'description' => ['required', 'string'],
-            'course_id' => ['required', 'integer', 'exists:courses,id'],
-            'group_id' => ['required', 'integer', 'exists:groups,id'],
-            'type_id' => ['required', 'integer', 'exists:assignment_types,id'],
-            'deadline' => ['required', 'date'],
-        ]);
+        $data = $request->validated();
 
-        $course = Course::findOrFail($validated['course_id']);
+        $course = Course::findOrFail($data['course_id']);
 
         $this->authorize('update', $course);
 
-        $assignment = Assignment::create($validated);
+        $assignment = $this->assignmentService->createAssignment($data);
 
-        return (new AssignmentResource(
-            $assignment->load(['course', 'group', 'type'])
-        ))->response()->setStatusCode(201);
+        return (new AssignmentResource($assignment))
+            ->response()
+            ->setStatusCode(201);
     }
 
     #[OA\Put(
@@ -142,29 +139,21 @@ class AssignmentApiController extends Controller
         ]
     )]
     public function update(
-        Request $request,
+        UpdateAssignmentRequest $request,
         Assignment $assignment
     ): AssignmentResource {
         $this->authorize('update', $assignment);
 
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'min:2', 'max:255'],
-            'description' => ['required', 'string'],
-            'course_id' => ['required', 'integer', 'exists:courses,id'],
-            'group_id' => ['required', 'integer', 'exists:groups,id'],
-            'type_id' => ['required', 'integer', 'exists:assignment_types,id'],
-            'deadline' => ['required', 'date'],
-        ]);
+        $data = $request->validated();
 
-        $course = Course::findOrFail($validated['course_id']);
+        $course = Course::findOrFail($data['course_id']);
 
         $this->authorize('update', $course);
 
-        $assignment->update($validated);
+        $assignment = $this->assignmentService
+            ->updateAssignment($assignment, $data);
 
-        return new AssignmentResource(
-            $assignment->load(['course', 'group', 'type'])
-        );
+        return new AssignmentResource($assignment);
     }
 
     #[OA\Delete(
@@ -192,13 +181,11 @@ class AssignmentApiController extends Controller
     {
         $this->authorize('delete', $assignment);
 
-        if ($assignment->submissions()->exists()) {
+        if (! $this->assignmentService->deleteAssignment($assignment)) {
             return response()->json([
                 'message' => 'Неможливо видалити завдання, до якого вже подано роботи.',
             ], 409);
         }
-
-        $assignment->delete();
 
         return response()->json([
             'message' => 'Завдання успішно видалено.',

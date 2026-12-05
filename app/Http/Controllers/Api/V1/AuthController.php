@@ -2,19 +2,23 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly AuthService $authService
+    ) {}
+
     #[OA\Post(
         path: '/register',
         summary: 'Реєстрація нового студента',
@@ -40,32 +44,11 @@ class AuthController extends Controller
             new OA\Response(response: 422, description: 'Помилка валідації'),
         ]
     )]
-    public function register(Request $request): JsonResponse
+    public function register(RegisterRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'group_id' => ['required', 'exists:groups,id'],
-        ]);
-
-        $user = DB::transaction(function () use ($validated) {
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'role' => 'student',
-            ]);
-
-            $user->student()->create([
-                'group_id' => $validated['group_id'],
-                'student_number' => 'ST-'.$user->id,
-                'enrollment_date' => now()->toDateString(),
-                'study_status' => 'active',
-            ]);
-
-            return $user;
-        });
+        $user = $this->authService->registerStudent(
+            $request->validated()
+        );
 
         $token = $user->createToken('api-token')->plainTextToken;
 
@@ -94,16 +77,13 @@ class AuthController extends Controller
             new OA\Response(response: 422, description: 'Невірні облікові дані'),
         ]
     )]
-    public function login(Request $request): JsonResponse
+    public function login(LoginRequest $request): JsonResponse
     {
-        $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+        $user = $this->authService->authenticate(
+            $request->validated()
+        );
 
-        $user = User::where('email', $request->email)->first();
-
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        if (! $user) {
             throw ValidationException::withMessages([
                 'email' => ['Невірний email або пароль.'],
             ]);
